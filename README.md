@@ -8,9 +8,11 @@ Use Node.js 24 and npm. Run `npm ci` and `npm run dev` to develop locally. Run `
 
 ### GitHub Pages
 
-Publish the **contents of dist** at the Pages root. The production assets use relative paths so the site works under `/ImageSplit/` and at a domain root. A prebuilt release ZIP can be unpacked directly into a Pages publishing branch. Keep the application source in a separate branch when using this method.
+Set **Settings → Pages → Build and deployment → Source** to **GitHub Actions** before merging the upgrade. The root HTML loads development source, so publish only the compiled files from `dist/`.
 
-Alternatively, configure the repository's Pages source as GitHub Actions and use the included manual **Deploy ImageSplit** workflow on the branch containing this source. It tests the grid math and builds before publishing.
+The **Build and deploy ImageSplit** workflow runs unit tests, builds the application and runs browser tests on pull requests to `main`. A push to `main` or a manual run on `main` also publishes the tested build to GitHub Pages. Pull requests cannot deploy.
+
+For another static host, publish the contents of `dist/`. Asset URLs are relative so the site works under `/ImageSplit/` or at the domain root.
 
 ### Tests
 

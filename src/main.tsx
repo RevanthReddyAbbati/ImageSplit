@@ -85,8 +85,9 @@ function Guide({ close }: { close: () => void }) {
       <h3>Download one tile or all of them</h3>
       <p>
         Click a tile for a single image, or download a ZIP. PDF creates one JPEG-based page per
-        tile. Transparent areas become white in JPG and PDF. Borders add pixels outside the image.
-        Preview lines and numbers never print.
+        tile. Use PDF alignment to place narrower tiles on the left, in the center, or on the right.
+        Transparent areas become white in JPG and PDF. Borders add pixels outside the image. Preview
+        lines and numbers never print.
       </p>
       <h3>Working with large images</h3>
       <p>
@@ -167,6 +168,8 @@ function Records({
                 {new Date(e.time).toLocaleString()} · {e.size} · {e.count} {e.settings.format}{' '}
                 {e.count === 1 ? 'tile' : 'tiles'} ·{' '}
                 {e.settings.border ? e.settings.thickness + ' px border' : 'No border'}
+                {e.settings.format === 'PDF' &&
+                  ' · ' + (e.settings.pdfAlignment ?? defaults.pdfAlignment) + ' aligned'}
               </p>
             </div>
             <button className="secondary" onClick={() => apply(e.settings)}>
@@ -396,7 +399,7 @@ function App() {
             clear={() => updateHistory([])}
             back={() => setHistory(false)}
             apply={(settings) => {
-              setSettings(settings)
+              setSettings({ ...defaults, ...settings })
               setHistory(false)
               notify('Settings applied to the current image')
             }}

@@ -78,7 +78,10 @@ async function encode(image: Raster, job: Job, settings: Settings) {
   const pipe = !job.output && job.single === undefined ? new TransformStream<Uint8Array>() : null
   const result = pipe && new Response(pipe.readable).blob()
   const output = job.output || pipe?.writable
-  const pdf = output && format === 'PDF' ? new TilePDF(output, settings.dpi) : null
+  const pdf =
+    output && format === 'PDF'
+      ? new TilePDF(output, settings.dpi, layout.maxWidth, settings.pdfAlignment)
+      : null
   const zip =
     output && !pdf
       ? new (await import('@zip.js/zip.js')).ZipWriter(output, {

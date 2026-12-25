@@ -1,5 +1,8 @@
 import { useState, type ReactNode } from 'react'
 import {
+  AlignLeft,
+  AlignCenter,
+  AlignRight,
   ChevronDown,
   Download,
   Grid2X2,
@@ -316,6 +319,20 @@ export function SettingsPanel({
           value={s.format}
           change={(format) => change({ format })}
         />
+        {pdf && (
+          <>
+            <Options
+              label="PDF alignment"
+              options={['Left', 'Center', 'Right'] as const}
+              value={s.pdfAlignment}
+              icons={[<AlignLeft />, <AlignCenter />, <AlignRight />]}
+              change={(pdfAlignment) => change({ pdfAlignment })}
+            />
+            <p className="note">
+              Narrower tiles keep their size on pages as wide as the widest tile.
+            </p>
+          </>
+        )}
         {s.format !== 'PNG' && (
           <label className="field">
             <span className="row">

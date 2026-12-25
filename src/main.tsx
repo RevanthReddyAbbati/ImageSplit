@@ -6,6 +6,7 @@ import {
   Sun,
   ShieldCheck,
   Upload,
+  Download,
   History,
   PanelsTopLeft,
   X,
@@ -29,6 +30,7 @@ import {
   type Settings,
 } from './tiles'
 import { processImage, download, getSaved, save } from './jobs'
+import type { RepairResult } from './repair.worker'
 import './style.css'
 
 type Entry = { name: string; time: number; settings: Settings; count: number; size: string }
@@ -66,6 +68,87 @@ function Modal({
         {children}
       </div>
     </dialog>
+  )
+}
+
+function RepairPDF({ close }: { close: () => void }) {
+  const [file, setFile] = useState<File>()
+  const [result, setResult] = useState<RepairResult>()
+  const picker = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (!file) return
+    const worker = new Worker(new URL('./repair.worker.ts', import.meta.url), { type: 'module' })
+    worker.onmessage = ({ data }: MessageEvent<RepairResult>) => {
+      setResult(data)
+      worker.terminate()
+    }
+    worker.onerror = () => {
+      setResult({ error: 'PDF repair stopped. Try this file on a desktop browser.' })
+      worker.terminate()
+    }
+    worker.postMessage(file)
+    return () => worker.terminate()
+  }, [file])
+  const busy = !!file && !result
+  return (
+    <Modal title="Fix PDF page sizes" close={close}>
+      <p>
+        Choose an earlier ImageSplit PDF. Short pages will match the full sheets, with extra space
+        below the artwork. Your tiles keep their original width and height.
+      </p>
+      <input
+        type="file"
+        ref={picker}
+        hidden
+        accept="application/pdf,.pdf"
+        onChange={(e) => {
+          const next = e.target.files?.[0]
+          if (next) {
+            setResult(undefined)
+            setFile(next)
+          }
+          e.target.value = ''
+        }}
+      />
+      {file && <strong style={{ overflowWrap: 'anywhere' }}>{file.name}</strong>}
+      {busy && (
+        <div className="loading">
+          <LoaderCircle className="spin" />
+          Checking page sizes…
+        </div>
+      )}
+      {result &&
+        ('error' in result ? (
+          <p role="alert">{result.error}</p>
+        ) : (
+          <>
+            <p role="status">
+              {result.changed} of {result.pages} pages corrected. The original PDF is unchanged.
+            </p>
+            <button
+              className="primary"
+              onClick={() =>
+                download(
+                  result.blob,
+                  (file?.name.replace(/\.pdf$/i, '') || 'ImageSplit') + '-corrected.pdf',
+                )
+              }
+            >
+              <Download />
+              Download corrected PDF
+            </button>
+          </>
+        ))}
+      {!busy && (
+        <button className={file ? 'secondary' : 'primary'} onClick={() => picker.current?.click()}>
+          <Upload />
+          {file ? 'Choose another PDF' : 'Choose PDF'}
+        </button>
+      )}
+      <p>
+        <ShieldCheck size={15} /> Your PDF stays on this device.
+      </p>
+    </Modal>
   )
 }
 
@@ -191,6 +274,9 @@ function App() {
   const [dark, setDark] = useState(() => getSaved('dark', false))
   const [history, setHistory] = useState(false)
   const [entries, setEntries] = useState<Entry[]>(() => getSaved('history', []))
+  const [repair, setRepair] = useState(
+    () => new URLSearchParams(location.search).get('repair') === '1',
+  )
   const [help, setHelp] = useState(false)
   const [source, setSource] = useState<Source>()
   const [s, setSettings] = useState<Settings>(defaults)
@@ -426,6 +512,7 @@ function App() {
                 one={(i) => run(i)}
               />
               <SettingsPanel
+                onRepair={() => setRepair(true)}
                 {...{ s, change, grid, error, stream, setStream, source }}
                 busy={!!task}
                 onDownload={() => run()}
@@ -447,6 +534,16 @@ function App() {
           e.target.value = ''
         }}
       />
+      {repair && !task && (
+        <RepairPDF
+          close={() => {
+            setRepair(false)
+            const url = new URL(location.href)
+            url.searchParams.delete('repair')
+            if (location.search !== url.search) window.history.replaceState(null, '', url)
+          }}
+        />
+      )}
       {help && <Guide close={() => setHelp(false)} />}
       {dragging && (
         <div className="drop">

@@ -210,9 +210,11 @@ test('PDF alignment moves narrower tiles without changing their size, borders or
       h = bordered ? 264 : 256,
       small = bordered ? 176 : 168
     expect(pdf.split('/MediaBox [0 0 ' + w + '.0000 ' + h + '.0000]')).toHaveLength(7)
-    expect(pdf.split('q ' + w + '.0000 0 0 ' + h + '.0000 0.0000 0 cm /I Do Q')).toHaveLength(5)
+    expect(pdf.split('q ' + w + '.0000 0 0 ' + h + '.0000 0.0000 0.0000 cm /I Do Q')).toHaveLength(
+      5,
+    )
     expect(
-      pdf.split('q ' + small + '.0000 0 0 ' + h + '.0000 ' + offset + '.0000 0 cm /I Do Q'),
+      pdf.split('q ' + small + '.0000 0 0 ' + h + '.0000 ' + offset + '.0000 0.0000 cm /I Do Q'),
     ).toHaveLength(3)
   }
   await button(page, 'Reset').click()
@@ -223,4 +225,53 @@ test('PDF alignment moves narrower tiles without changing their size, borders or
   await expect(button(page, 'Right')).toHaveAttribute('aria-pressed', 'true')
   await button(page, 'PNG').click()
   await expect(control).toHaveCount(0)
+})
+
+test('last three short tiles keep their print size on identical portrait pages', async ({
+  page,
+}) => {
+  const img = new PNG({ width: 260, height: 460 })
+  img.data.fill(255)
+  await page
+    .locator('input[type=file]')
+    .setInputFiles({ name: 'sheet.png', mimeType: 'image/png', buffer: PNG.sync.write(img) })
+  await expect(page.locator('.file-name')).toContainText('sheet.png')
+  await button(page, 'Size').click()
+  await page.getByLabel('Width', { exact: true }).fill('100')
+  await page.getByLabel('Height', { exact: true }).fill('140')
+  await page.getByLabel('Print DPI').fill('72')
+  await button(page, 'PDF').click()
+  await button(page, 'Right').click()
+  const pdf = (await download(page, 'Download PDF')).toString('latin1')
+  expect(pdf.split('/MediaBox [0 0 100.0000 140.0000]')).toHaveLength(13)
+  const matrices = Array.from(
+    pdf.matchAll(/q ([\d.]+) 0 0 ([\d.]+) ([\d.]+) ([\d.]+) cm \/I Do Q/g),
+    (m) => m.slice(1).map(Number),
+  )
+  expect(matrices).toHaveLength(12)
+  expect(matrices.slice(-3)).toEqual([
+    [100, 40, 0, 100],
+    [100, 40, 0, 100],
+    [60, 40, 40, 100],
+  ])
+})
+
+test('correct an earlier export locally without scaling the artwork', async ({ page }) => {
+  const { PDFDocument } = await import('pdf-lib')
+  const src = await PDFDocument.create()
+  for (let i = 0; i < 12; i++)
+    src.addPage([300, i < 9 ? 400 : 185]).drawRectangle({ x: 10, y: 0, width: 100, height: 185 })
+  await button(page, 'PDF').click()
+  await button(page, 'Fix an existing PDF').click()
+  await page
+    .locator('input[accept="application/pdf,.pdf"]')
+    .setInputFiles({
+      name: 'old.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from(await src.save()),
+    })
+  await expect(page.getByRole('status')).toContainText('3 of 12 pages corrected')
+  const fixed = await PDFDocument.load(await download(page, 'Download corrected PDF'))
+  expect(fixed.getPageCount()).toBe(12)
+  for (const p of fixed.getPages()) expect(p.getSize()).toEqual({ width: 300, height: 400 })
 })

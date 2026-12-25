@@ -247,6 +247,7 @@ function Resolution({ s, change }: { s: Settings; change: Change }) {
 }
 
 export function SettingsPanel({
+  onRepair,
   source,
   s,
   change,
@@ -262,6 +263,7 @@ export function SettingsPanel({
   source?: Size
   grid?: Grid
   error?: string
+  onRepair: () => void
   onDownload: () => void
   busy: boolean
   stream: boolean
@@ -329,7 +331,10 @@ export function SettingsPanel({
               change={(pdfAlignment) => change({ pdfAlignment })}
             />
             <p className="note">
-              Narrower tiles keep their size on pages as wide as the widest tile.
+              All pages are the same size. Shorter tiles stay at the top without resizing.{' '}
+              <button className="repair-link" onClick={onRepair}>
+                Fix an existing PDF
+              </button>
             </p>
           </>
         )}

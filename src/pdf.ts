@@ -13,6 +13,7 @@ export class TilePDF {
     stream: WritableStream<Uint8Array>,
     private dpi: number,
     private pageWidth: number,
+    private pageHeight: number,
     private alignment: Settings['pdfAlignment'],
   ) {
     this.writer = stream.getWriter()
@@ -38,22 +39,24 @@ export class TilePDF {
     if (!this.pages.length) await this.write('%PDF-1.4\n%âãÏÓ\n')
     const id = 3 + this.pages.length * 3
     this.pages.push(id)
-    // Only the paper width is shared. Keep each tile's size and border at the selected DPI.
+    // Every sheet shares a size. Keep the tile at its original print scale.
     const points = (pixels: number) => ((pixels * 72) / this.dpi).toFixed(4)
     const w = points(width)
     const h = points(height)
+    // PDF uses a bottom-left origin. Leave any unused space below the tile.
+    const y = points(this.pageHeight - height)
     const gap = this.pageWidth - width
     const x = points(this.alignment === 'Left' ? 0 : this.alignment === 'Right' ? gap : gap / 2)
     await this.object(
       id,
-      `/Type /Page /Parent 2 0 R /MediaBox [0 0 ${points(this.pageWidth)} ${h}] /Resources << /XObject << /I ${id + 1} 0 R >> >> /Contents ${id + 2} 0 R`,
+      `/Type /Page /Parent 2 0 R /MediaBox [0 0 ${points(this.pageWidth)} ${points(this.pageHeight)}] /Resources << /XObject << /I ${id + 1} 0 R >> >> /Contents ${id + 2} 0 R`,
     )
     await this.object(
       id + 1,
       `/Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode`,
       new Uint8Array(await blob.arrayBuffer()),
     )
-    await this.object(id + 2, '', this.encoder.encode(`q ${w} 0 0 ${h} ${x} 0 cm /I Do Q`))
+    await this.object(id + 2, '', this.encoder.encode(`q ${w} 0 0 ${h} ${x} ${y} cm /I Do Q`))
   }
 
   async close() {

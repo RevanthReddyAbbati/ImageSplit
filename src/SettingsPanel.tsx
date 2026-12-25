@@ -16,7 +16,16 @@ import {
   Grid3X3,
   UnfoldHorizontal,
 } from 'lucide-react'
-import { defaults, evenCuts, pixelsPerUnit, type Settings, type Grid, type Unit } from './tiles'
+import {
+  defaults,
+  posterGrid,
+  type Size,
+  evenCuts,
+  pixelsPerUnit,
+  type Settings,
+  type Grid,
+  type Unit,
+} from './tiles'
 
 type Change = (patch: Partial<Settings>) => void
 
@@ -235,6 +244,7 @@ function Resolution({ s, change }: { s: Settings; change: Change }) {
 }
 
 export function SettingsPanel({
+  source,
   s,
   change,
   grid,
@@ -246,6 +256,7 @@ export function SettingsPanel({
 }: {
   s: Settings
   change: Change
+  source?: Size
   grid?: Grid
   error?: string
   onDownload: () => void
@@ -254,6 +265,7 @@ export function SettingsPanel({
   setStream: (b: boolean) => void
 }) {
   const [advanced, setAdvanced] = useState(false)
+  const suggested = source && source.width * source.height > 64e6 ? posterGrid(source) : undefined
   const pdf = s.format === 'PDF'
   return (
     <aside className="card settings">
@@ -265,7 +277,7 @@ export function SettingsPanel({
           <button
             className="reset"
             onClick={() => {
-              change(defaults)
+              change({ ...defaults, ...suggested })
               setStream(false)
               setAdvanced(false)
             }}
@@ -282,6 +294,17 @@ export function SettingsPanel({
           change={(mode) => change({ mode })}
         />
         <Counts s={s} change={change} />
+        {suggested && (s.mode === 'Grid' || error) && (
+          <p className="note">
+            {s.mode === 'Grid' && s.rows === suggested.rows && s.cols === suggested.cols ? (
+              'This grid reduces memory use and keeps the original resolution.'
+            ) : (
+              <button className="reset" onClick={() => change({ mode: 'Grid', ...suggested })}>
+                Use suggested grid ({suggested.cols} × {suggested.rows})
+              </button>
+            )}
+          </p>
+        )}
       </section>
       <section>
         <h2>

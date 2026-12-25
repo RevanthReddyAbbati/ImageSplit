@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { defaults, getLayout, tileAt } from '../src/tiles.ts'
+import { defaults, getLayout, posterGrid, tileAt } from '../src/tiles.ts'
 
 const image = { width: 101, height: 55 }
 const layout = (options) => getLayout(image, { ...defaults, ...options })
@@ -77,4 +77,20 @@ test('reject unsafe layouts before allocating an output canvas', () => {
     () => getLayout({ width: 15000, height: 10000 }, { ...defaults, rows: 101, cols: 100 }),
     /10,000/,
   )
+})
+
+test('poster presets bound memory and preserve all pixels, including wide and tall images', () => {
+  for (const [width, height] of [
+    [10000, 20000],
+    [20000, 40000],
+    [60000, 20000],
+    [200000, 6000],
+    [6000, 200000],
+  ]) {
+    const size = { width, height }
+    const grid = getLayout(size, { ...defaults, ...posterGrid(size) })
+    assert.equal(grid.pixels, width * height)
+    assert(grid.maxHeight * width < 32e6)
+    assert(grid.maxHeight * grid.maxWidth < 16e6)
+  }
 })

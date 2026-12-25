@@ -8,11 +8,11 @@ Use Node.js 24 and npm. Run `npm ci` and `npm run dev` to develop locally. Run `
 
 ### GitHub Pages
 
-Set **Settings → Pages → Build and deployment → Source** to **GitHub Actions** before merging the upgrade. The root HTML loads development source, so publish only the compiled files from `dist/`.
+GitHub Pages publishes the root of `main` at `/ImageSplit/`. Keep the publishing source set to **Deploy from a branch**, branch **main**, folder **/ (root)**. No additional deployment credentials are required.
 
-The **Build and deploy ImageSplit** workflow runs unit tests, builds the application and runs browser tests on pull requests to `main`. A push to `main` or a manual run on `main` also publishes the tested build to GitHub Pages. Pull requests cannot deploy.
+Edit the files in `src/` and `public/`, run `npm run build`, then commit the generated root `index.html` and `dist/` alongside the source. The root entry resolves assets relative to `./dist/`. The verification workflow checks that tracked build files match the source and runs layout and browser tests on pull requests.
 
-For another static host, publish the contents of `dist/`. Asset URLs are relative so the site works under `/ImageSplit/` or at the domain root.
+For another static host, publish just the contents of `dist/`. Asset URLs are relative so the site works under `/ImageSplit/` or at the domain root.
 
 ### Tests
 

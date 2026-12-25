@@ -1,4 +1,4 @@
-name: Build and deploy ImageSplit
+name: Verify ImageSplit
 
 on:
   pull_request:
@@ -25,27 +25,10 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - name: Check committed Pages build
+        run: |
+          git diff --exit-code --stat -- index.html dist/
+          test -z "$(git ls-files --others --exclude-standard -- dist/)"
       - run: npm run test:browser
         env:
           CHROMIUM_PATH: /usr/bin/google-chrome
-      - uses: actions/upload-pages-artifact@v3
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        with:
-          path: dist
-
-  publish:
-    needs: build
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    concurrency:
-      group: github-pages
-      cancel-in-progress: false
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4

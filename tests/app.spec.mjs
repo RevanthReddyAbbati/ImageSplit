@@ -185,3 +185,42 @@ test('a 200 MP poster opens, retains full resolution, and exports the bottom rig
   const last = ((image.height - 9) * image.width + image.width - 9) * 4
   expect([...image.data.subarray(last, last + 4)]).toEqual([255, 255, 255, 255])
 })
+
+test('PDF alignment moves narrower tiles without changing their size, borders or DPI', async ({
+  page,
+}) => {
+  const control = page.getByRole('group', { name: 'PDF alignment' })
+  await expect(control).toHaveCount(0)
+  await button(page, 'Size').click()
+  await page.getByLabel('Width', { exact: true }).fill('600')
+  await page.getByLabel('Print DPI').fill('144')
+  await button(page, 'PDF').click()
+  await expect(button(page, 'Center')).toHaveAttribute('aria-pressed', 'true')
+  // 1536 px across yields 600, 600, 336 px. At 144 DPI the difference is 132 points.
+  for (const [alignment, offset] of [
+    ['Center', 66],
+    ['Left', 0],
+    ['Right', 132],
+  ]) {
+    await button(page, alignment).click()
+    const bordered = alignment === 'Right'
+    if (bordered) await button(page, 'With border').click()
+    const pdf = (await download(page, 'Download PDF')).toString('latin1')
+    const w = bordered ? 308 : 300,
+      h = bordered ? 264 : 256,
+      small = bordered ? 176 : 168
+    expect(pdf.split('/MediaBox [0 0 ' + w + '.0000 ' + h + '.0000]')).toHaveLength(7)
+    expect(pdf.split('q ' + w + '.0000 0 0 ' + h + '.0000 0.0000 0 cm /I Do Q')).toHaveLength(5)
+    expect(
+      pdf.split('q ' + small + '.0000 0 0 ' + h + '.0000 ' + offset + '.0000 0 cm /I Do Q'),
+    ).toHaveLength(3)
+  }
+  await button(page, 'Reset').click()
+  await button(page, 'PDF').click()
+  await expect(button(page, 'Center')).toHaveAttribute('aria-pressed', 'true')
+  await button(page, 'History').click()
+  await button(page, 'Use settings').first().click()
+  await expect(button(page, 'Right')).toHaveAttribute('aria-pressed', 'true')
+  await button(page, 'PNG').click()
+  await expect(control).toHaveCount(0)
+})

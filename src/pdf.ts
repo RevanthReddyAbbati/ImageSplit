@@ -1,3 +1,5 @@
+import type { Settings } from './tiles'
+
 // A forward-only PDF 1.4 writer for JPEG pages. Only object offsets and page
 // references survive between tiles. No base64 images or whole-document buffers.
 export class TilePDF {
@@ -10,6 +12,8 @@ export class TilePDF {
   constructor(
     stream: WritableStream<Uint8Array>,
     private dpi: number,
+    private pageWidth: number,
+    private alignment: Settings['pdfAlignment'],
   ) {
     this.writer = stream.getWriter()
   }
@@ -34,18 +38,22 @@ export class TilePDF {
     if (!this.pages.length) await this.write('%PDF-1.4\n%âãÏÓ\n')
     const id = 3 + this.pages.length * 3
     this.pages.push(id)
-    const w = ((width * 72) / this.dpi).toFixed(4)
-    const h = ((height * 72) / this.dpi).toFixed(4)
+    // Only the paper width is shared. Keep each tile's size and border at the selected DPI.
+    const points = (pixels: number) => ((pixels * 72) / this.dpi).toFixed(4)
+    const w = points(width)
+    const h = points(height)
+    const gap = this.pageWidth - width
+    const x = points(this.alignment === 'Left' ? 0 : this.alignment === 'Right' ? gap : gap / 2)
     await this.object(
       id,
-      `/Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] /Resources << /XObject << /I ${id + 1} 0 R >> >> /Contents ${id + 2} 0 R`,
+      `/Type /Page /Parent 2 0 R /MediaBox [0 0 ${points(this.pageWidth)} ${h}] /Resources << /XObject << /I ${id + 1} 0 R >> >> /Contents ${id + 2} 0 R`,
     )
     await this.object(
       id + 1,
       `/Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode`,
       new Uint8Array(await blob.arrayBuffer()),
     )
-    await this.object(id + 2, '', this.encoder.encode(`q ${w} 0 0 ${h} 0 0 cm /I Do Q`))
+    await this.object(id + 2, '', this.encoder.encode(`q ${w} 0 0 ${h} ${x} 0 cm /I Do Q`))
   }
 
   async close() {

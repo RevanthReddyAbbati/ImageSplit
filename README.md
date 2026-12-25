@@ -26,7 +26,7 @@ Upload, drag or paste one image. The initial Positano sample is an AI-generated 
 
 Choose **No border** for the original tile dimensions or **With border** to add 1–500 pixels on each side. The default border is white and 8 pixels wide. Choose a color or enter a six-digit hex code. An overlap extends the right and bottom crop edges before the border is applied. Borders expand PDF page dimensions as well. Cut guides and numbers are preview only.
 
-Click an individual tile to save its image. Download ZIP saves all tiles as PNG, JPG or WebP. PDF exports one page per tile with JPEG compression at the selected quality. Edge tiles and PDF pages keep their actual cropped dimensions. JPG and PDF flatten transparency onto white. Print DPI controls physical size conversion and PDF page size, not embedded raster metadata.
+Click an individual tile to save its image. Download ZIP saves all tiles as PNG, JPG or WebP. PDF exports one page per tile with JPEG compression at the selected quality. All PDF pages have the width of the widest tile, including borders. Choose **Left**, **Center** (default) or **Right** under **PDF alignment** to position narrower tiles without scaling them. Each page keeps its own tile height. JPG and PDF flatten transparency onto white. Print DPI controls physical size conversion and PDF page size, not embedded raster metadata.
 
 ## Capacity and privacy
 

@@ -14,6 +14,7 @@ export type Settings = {
   xCuts: number[]
   yCuts: number[]
   format: Format
+  pdfAlignment: 'Left' | 'Center' | 'Right'
   quality: number
   border: boolean
   thickness: number
@@ -33,6 +34,7 @@ export const defaults: Settings = {
   xCuts: [1 / 3, 2 / 3],
   yCuts: [0.5],
   format: 'PNG',
+  pdfAlignment: 'Center',
   quality: 95,
   border: false,
   thickness: 8,

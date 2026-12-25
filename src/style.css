@@ -1218,3 +1218,9 @@ progress {
     transition: none !important;
   }
 }
+
+.repair-link {
+  color: var(--blue);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

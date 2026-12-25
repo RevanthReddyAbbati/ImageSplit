@@ -80,7 +80,7 @@ async function encode(image: Raster, job: Job, settings: Settings) {
   const output = job.output || pipe?.writable
   const pdf =
     output && format === 'PDF'
-      ? new TilePDF(output, settings.dpi, layout.maxWidth, settings.pdfAlignment)
+      ? new TilePDF(output, settings.dpi, layout.maxWidth, layout.maxHeight, settings.pdfAlignment)
       : null
   const zip =
     output && !pdf

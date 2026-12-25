@@ -112,7 +112,8 @@ export function getLayout({ width, height }: Size, s: Settings) {
         limit +
         ' px per side.',
     )
-  if (pixels > 600e6) throw Error('Reduce border width or overlap to keep output within 600 MP.')
+  if (pixels > 1_500_000_000)
+    throw Error('Reduce border width or overlap to keep output within 1,500 MP.')
   if (s.format === 'PDF' && (Math.max(maxWidth, maxHeight) * 72) / s.dpi > 14400)
     throw Error(
       'Raise the DPI or reduce the tile size. PDF pages can be up to 200 inches per side.',
@@ -136,4 +137,17 @@ export function tileName(base: string, i: number, count: number, format: Format)
     '.' +
     format.toLowerCase()
   )
+}
+
+// Keep the working set of one horizontal band below the decoder cache limit.
+// Provide a starting grid only. Users can still select their own layout.
+export function posterGrid({ width, height }: Size) {
+  if (width * height <= 64e6 && Math.max(width, height) <= 16384)
+    return { cols: Math.min(width, 3), rows: Math.min(height, 2) }
+  const rows = Math.min(
+    height,
+    Math.max(2, Math.ceil(height / 6000), Math.ceil((width * height) / 26e6)),
+  )
+  const cols = Math.min(width, Math.max(3, Math.ceil(width / 6000)))
+  return { cols, rows }
 }

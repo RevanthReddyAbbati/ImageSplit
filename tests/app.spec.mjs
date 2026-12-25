@@ -1,3 +1,4 @@
+import { crc32, deflateSync } from 'node:zlib'
 import { test, expect } from '@playwright/test'
 import { ZipReader, Uint8ArrayReader, Uint8ArrayWriter } from '@zip.js/zip.js'
 import { PNG } from 'pngjs'
@@ -135,4 +136,52 @@ test('invalid uploads recover, cancellation and mobile layout work', async ({ pa
     await page.setViewportSize({ width, height: 850 })
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
   }
+})
+
+// A generated 1-bit 200 MP poster stays small on disk. The white bottom half
+// makes it possible to detect missing rows or accidental preview-size exports.
+function poster() {
+  const chunk = (type, data) => {
+    const out = Buffer.alloc(12 + data.length)
+    out.writeUInt32BE(data.length)
+    out.write(type, 4)
+    data.copy(out, 8)
+    out.writeUInt32BE(crc32(out.subarray(4, -4)), out.length - 4)
+    return out
+  }
+  const header = Buffer.alloc(13)
+  header.writeUInt32BE(10000)
+  header.writeUInt32BE(20000, 4)
+  header[8] = 1
+  const pixels = Buffer.alloc(1251 * 20000)
+  for (let row = 10000; row < 20000; row++) pixels.fill(255, 1251 * row + 1, 1251 * (row + 1))
+  return Buffer.concat([
+    Buffer.from('89504e470d0a1a0a', 'hex'),
+    chunk('IHDR', header),
+    chunk('IDAT', deflateSync(pixels)),
+    chunk('IEND', Buffer.alloc(0)),
+  ])
+}
+
+test('a 200 MP poster opens, retains full resolution, and exports the bottom right tile', async ({
+  page,
+}) => {
+  test.setTimeout(60000)
+  const requests = []
+  page.on('response', (r) => {
+    if (r.url().endsWith('.wasm')) requests.push(r.status())
+  })
+  await page
+    .locator('input[type=file]')
+    .setInputFiles({ name: 'poster.png', mimeType: 'image/png', buffer: poster() })
+  await expect(page.locator('.metadata')).toContainText('10000 × 20000 px', { timeout: 25000 })
+  await expect(page.locator('.tile')).toHaveCount(24)
+  expect(requests).toContain(200)
+  await button(page, 'With border').click()
+  await page.locator('input[type=color]').fill('#ff1100')
+  const image = PNG.sync.read(await download(page, 'Download tile 24'))
+  expect([image.width, image.height]).toEqual([3349, 2516])
+  expect([...image.data.subarray(0, 4)]).toEqual([255, 17, 0, 255])
+  const last = ((image.height - 9) * image.width + image.width - 9) * 4
+  expect([...image.data.subarray(last, last + 4)]).toEqual([255, 255, 255, 255])
 })

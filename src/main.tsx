@@ -19,12 +19,20 @@ import {
 } from 'lucide-react'
 import { SettingsPanel } from './SettingsPanel'
 import { Preview } from './Preview'
-import { baseName, defaults, getLayout, tileName, type Source, type Settings } from './tiles'
+import {
+  baseName,
+  defaults,
+  getLayout,
+  posterGrid,
+  tileName,
+  type Source,
+  type Settings,
+} from './tiles'
 import { processImage, download, getSaved, save } from './jobs'
 import './style.css'
 
 type Entry = { name: string; time: number; settings: Settings; count: number; size: string }
-type Task = { label: string; total: number; progress: number }
+type Task = { label: string; total: number; progress: number; preview?: boolean }
 
 function Modal({
   title,
@@ -82,9 +90,10 @@ function Guide({ close }: { close: () => void }) {
       </p>
       <h3>Working with large images</h3>
       <p>
-        Device memory determines the practical limit, up to 180 MP per source and 64 MP per tile.
-        Use more cuts for large images. Where available, enable direct disk saving in Advanced
-        options for large exports.
+        Large baseline JPEGs and non-interlaced PNGs are read in strips at full resolution. The
+        suggested grid keeps memory use low. Tiles can be up to 64 MP each. Other formats depend on
+        browser memory. Where available, enable direct disk saving in Advanced options for large
+        exports.
       </p>
       <p>
         For dense grids, the preview shows cut lines only. History stores file names and settings
@@ -182,6 +191,7 @@ function App() {
   const [help, setHelp] = useState(false)
   const [source, setSource] = useState<Source>()
   const [s, setSettings] = useState<Settings>(defaults)
+  const initialGrid = useRef({ cols: defaults.cols, rows: defaults.rows })
   const [stream, setStream] = useState(false)
   const [task, setTask] = useState<Task>()
   const [notice, setNotice] = useState<{ text: string; error: boolean }>()
@@ -235,8 +245,18 @@ function App() {
         if (!response.ok) throw Error('The sample is unavailable. Upload an image to get started.')
         file = new File([await response.blob()], 'Positano.jpg', { type: 'image/jpeg' })
       }
-      const { blob, width, height } = await processImage({ file }, controller.signal)
+      const { blob, width, height } = await processImage({ file }, controller.signal, (progress) =>
+        setTask((prev) => prev && { ...prev, progress, total: 100, preview: true }),
+      )
       if (!controller.signal.aborted && blob) {
+        const old = initialGrid.current
+        const nextGrid = posterGrid({ width, height })
+        initialGrid.current = nextGrid
+        setSettings((current) => {
+          if (current.mode !== 'Grid' || current.cols !== old.cols || current.rows !== old.rows)
+            return current
+          return { ...current, ...nextGrid }
+        })
         setSource({ url: URL.createObjectURL(blob), file, width, height, sample })
       }
     } catch (e) {
@@ -403,7 +423,7 @@ function App() {
                 one={(i) => run(i)}
               />
               <SettingsPanel
-                {...{ s, change, grid, error, stream, setStream }}
+                {...{ s, change, grid, error, stream, setStream, source }}
                 busy={!!task}
                 onDownload={() => run()}
               />
@@ -435,7 +455,11 @@ function App() {
         <Modal title={task.label} close={cancel}>
           <div className="loading">
             <LoaderCircle className="spin" />
-            {task.total ? task.progress + ' of ' + task.total + ' complete' : 'Creating preview…'}
+            {task.preview
+              ? task.progress + '% of preview ready'
+              : task.total
+                ? task.progress + ' of ' + task.total + ' complete'
+                : 'Creating preview…'}
           </div>
           {!!task.total && <progress value={task.progress} max={task.total} />}
           <button className="secondary" onClick={cancel}>

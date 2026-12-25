@@ -1,5 +1,6 @@
 import { imageDimensionsFromStream } from 'image-dimensions'
 import { baseName, getLayout, tileAt, tileName, type Settings } from './tiles'
+import { openScanlines, type Scanlines } from './scanlines'
 import { TilePDF } from './pdf'
 
 export type Job = {
@@ -17,11 +18,26 @@ function report(message: Report) {
   self.postMessage(message)
 }
 
-async function decode(file: File) {
+type Raster = ImageBitmap | Scanlines
+
+async function decode(file: File): Promise<Raster> {
   if (!file.size) throw Error('The file is empty. Choose another image.')
   const meta = await imageDimensionsFromStream(file.slice(0, 4 * 1024 * 1024).stream())
-  if (meta && meta.width * meta.height > 180e6)
-    throw Error('This image exceeds 180 megapixels. Choose a smaller source.')
+  if (meta) {
+    const pixels = meta.width * meta.height
+    const dimensions = meta.width + ' × ' + meta.height + ' px'
+    if (pixels > 1_200_000_000 || Math.max(meta.width, meta.height) > 200000)
+      throw Error(dimensions + ' exceeds the 1,200 MP or 200,000 px per side limit.')
+    if (pixels > 64e6 && (meta.type === 'png' || meta.type === 'jpeg')) {
+      const streamed = await openScanlines(file, meta, meta.type === 'png')
+      if (streamed) return streamed
+    }
+    if (pixels > 400e6)
+      throw Error(
+        dimensions +
+          ' needs streaming. Save as a non-interlaced PNG or baseline RGB JPEG and retry.',
+      )
+  }
   try {
     return await createImageBitmap(file)
   } catch {
@@ -39,17 +55,19 @@ function context(canvas: OffscreenCanvas) {
   return ctx
 }
 
-async function preview(image: ImageBitmap) {
+async function preview(image: Raster) {
   const scale = Math.min(1, 2048 / Math.max(image.width, image.height))
   const canvas = new OffscreenCanvas(
     Math.max(1, Math.round(image.width * scale)),
     Math.max(1, Math.round(image.height * scale)),
   )
-  context(canvas).drawImage(image, 0, 0, canvas.width, canvas.height)
+  const ctx = context(canvas)
+  if ('preview' in image) image.preview(canvas, ctx, (progress) => report({ progress }))
+  else ctx.drawImage(image, 0, 0, canvas.width, canvas.height)
   return canvas.convertToBlob({ type: 'image/png' })
 }
 
-async function encode(image: ImageBitmap, job: Job, settings: Settings) {
+async function encode(image: Raster, job: Job, settings: Settings) {
   const layout = getLayout(image, settings)
   const { count, border } = layout
   const { format, quality, color } = settings
@@ -81,11 +99,14 @@ async function encode(image: ImageBitmap, job: Job, settings: Settings) {
       ctx.fillRect(0, 0, width, height)
       ctx.clearRect(border, border, w, h)
     }
+    if ('draw' in image) image.draw(ctx, x, y, w, h, border)
+    else ctx.drawImage(image, x, y, w, h, border, border, w, h)
     if (mime === 'image/jpeg') {
+      ctx.globalCompositeOperation = 'destination-over'
       ctx.fillStyle = '#fff'
       ctx.fillRect(border, border, w, h)
+      ctx.globalCompositeOperation = 'source-over'
     }
-    ctx.drawImage(image, x, y, w, h, border, border, w, h)
     if (ctx.isContextLost?.()) throw Error('Image memory exhausted. Use smaller tiles.')
     const blob = await canvas.convertToBlob({ type: mime, quality: quality / 100 })
     if (blob.type !== mime)
@@ -104,16 +125,16 @@ async function encode(image: ImageBitmap, job: Job, settings: Settings) {
 }
 
 self.onmessage = async ({ data }: MessageEvent<Job>) => {
-  let image: ImageBitmap | undefined
+  let image: Raster | undefined
   try {
     image = await decode(data.file)
     const { width, height } = image
-    if (width * height > 180e6) throw Error('This image exceeds the 180 MP safety limit.')
+    if (width * height > 1_200_000_000) throw Error('The image exceeds 1,200 megapixels.')
     const blob = data.settings ? await encode(image, data, data.settings) : await preview(image)
     report({ done: true, blob, width, height })
   } catch (e) {
     report({ error: e instanceof Error ? e.message : 'Processing failed. Try smaller tiles.' })
   } finally {
-    image?.close()
+    if (image && 'close' in image) image.close()
   }
 }

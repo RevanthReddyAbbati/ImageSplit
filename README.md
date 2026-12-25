@@ -32,6 +32,12 @@ Click an individual tile to save its image. Download ZIP saves all tiles as PNG,
 
 A worker decodes the source and renders a preview capped at 2,048 pixels on its longest side. A fresh worker decodes the original once per export and reuses one tile canvas. ZIP and PDF output is written sequentially. Standard downloads still need space for the final Blob. In supported secure contexts, Advanced options offers direct disk streaming through a file picker. Cancel stops the active worker and aborts the file stream.
 
-The app checks common image headers before decoding. It allows up to 180 megapixels per source, 64 megapixels per tile, 10,000 tiles and 600 megapixels of combined output. These are ceilings. A full decoded bitmap is still required, so available device memory, supported codecs and browser canvas limits can impose lower limits. 120 megapixels typically need at least 480 MB for the decoded source alone. Large jobs work best on desktop. Above 500 tiles, the preview shows guides only.
+The worker checks common image headers. For baseline grayscale or RGB JPEGs and non-interlaced PNGs over 64 MP, it reads source bytes in 1 MiB blocks and processes RGBA strips up to 2 MiB. The preview samples from the source. Exports use original pixels with an in-memory strip cache of at most 32 million pixels. The suggested grid lets neighboring tiles share decoded rows. Layouts with taller tiles can require additional passes.
+
+The streaming path accepts up to 1,200 megapixels and 200,000 pixels per side. Progressive JPEG, interlaced PNG, rotated EXIF and other formats use the browser decoder, which may require a full bitmap and is limited to 400 MP when header dimensions are available. The worker uses 8-bit RGBA without ICC profile conversion for streamed images. Export limits are 64 MP per tile, 10,000 tiles and 1,500 MP total including borders and overlap. Available memory, browser limits and supported codecs still matter. Above 500 tiles, the preview shows guides only.
 
 Image bytes never leave the browser. History stores names, dimensions, timestamps and settings for the 20 latest exports in local storage, if available. Clear history removes them. The theme preference is stored separately.
+
+### Rebuilding the large image decoder
+
+The versioned `src/scanlines.wasm` runs only in the image worker. Regular builds need no native toolchain. To update the module, use Zig 0.14.1, curl, tar, sha256sum and Bash on Linux. Run `bash native/build.sh`, then `npm run build` and the tests. The script checks the pinned source archives and compiles the reader with IJG libjpeg 9f, libpng 1.6.59 and zlib 1.4. This software is based in part on the work of the Independent JPEG Group. See `public/THIRD-PARTY-NOTICES.txt`.
